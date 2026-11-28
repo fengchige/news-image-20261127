@@ -9,13 +9,15 @@ one file, output.png, into the directory named by MAKEFUN_OUTPUT_DIR
 Round 1: drawing engine, PNG writer, header, the three lead stories
 and the day-in-numbers strip.
 Round 2: taller canvas and a two-row grid with stories 4-13.
+Round 3: final section with stories 14-37, a date check and a
+note on how sure each claim is; canvas grows to fit it all.
 """
 import os
 import struct
 import zlib
 
 W = 1600
-H = 1080
+H = 1480
 
 NAVY = (15, 42, 74)
 RED = (178, 34, 34)
@@ -219,6 +221,33 @@ GRID = [
      "Mexican presidency - Al Jazeera"),
 ]
 
+MORE = [
+    "14 LONDON - CYBER INCIDENT SHUTS BENEFIT SITES",
+    "15 PARIS - Q3 OUTPUT REVISED DOWN TO -0.2%",
+    "16 MADRID - LAST RALLIES BEFORE SUNDAY'S VOTE",
+    "17 EL HIERRO - AT LEAST 8 DEAD ON A MIGRANT BOAT",
+    "18 BELGRADE - STUDENT LIST RUNS CHEMIST SALIC",
+    "19 NORWAY - NORSE ATLANTIC FILES FOR BANKRUPTCY",
+    "20 ST PETERSBURG - 45 UKRAINIAN DRONES DOWNED",
+    "21 BEIRUT - PM: PLAN TO KEEP UNIFIL AT WORK",
+    "22 TAIZ - SAUDI STRIKE KILLS 11, HOUTHIS SAY",
+    "23 JERUSALEM - EISENKOT SAYS LIKUD STALLS TALKS",
+    "24 BAGHDAD - TRUMP BACKS OIL-SMUGGLING CURBS",
+    "25 LUBERO - UGANDA TO PULL ITS TROOPS OUT",
+    "26 NAIROBI - OBADO GETS 25 YEARS FOR MURDER",
+    "27 ISLAMABAD - MECCA PACT REBUKES THE HOUTHIS",
+    "28 TAIPEI - POLL EVE; 30 CHINESE AIRCRAFT NEAR",
+    "29 BEIJING - INDUSTRIAL PROFITS UP 20.1%",
+    "30 HANOI - INDONESIA GETS A CPTPP ENTRY PATH",
+    "31 CANBERRA - SANCTIONS OVER IRAN-BACKED ARSON",
+    "32 BRISBANE - OVERTON'S 5-12 ROUTS AUSTRALIA",
+    "33 NEW YORK - DOW'S BEST WEEK SINCE 2022",
+    "34 WASHINGTON - AIR FORCE CLOUD BREACH REPORTED",
+    "35 CALIFORNIA - OPENAI COUNTERSUES APPLE",
+    "36 SAN JUAN - THOUSANDS PROTEST POWER BILLS",
+    "37 COSTA RICA - UN URGES IT TO ADMIT ALBANESE",
+]
+
 
 def draw_header():
     fill(0, 0, W, 118, NAVY)
@@ -267,11 +296,29 @@ def draw_grid():
         draw_text(x + 12, y + 176, source, 1, GREY)
 
 
+def draw_more():
+    draw_text(20, 1096, "ALSO ON FRIDAY 27 NOVEMBER: 24 MORE STORIES, BY REGION", 3, NAVY)
+    for i, item in enumerate(MORE):
+        x = 20 if i < 12 else 820
+        y = 1132 + (i % 12) * 18
+        draw_text(x, y, item, 2, DARK)
+
+
+def draw_footer():
+    y = 1360
+    draw_text(20, y, "DATE CHECK", 2, RED)
+    y = para(20, y + 22, "LEFT OUT, FROM AN EARLIER DAY: KUWAIT DRONE DEATHS THU 26; EU BUDGET SUMMIT FAILURE THU 20; US STORM OUTAGES THU 26; NIGER SANAM ATTACK THU 26; IBIZA TANKER THU 26; VENEZUELA REPEAL PLEDGE THU 26; BANK OF KOREA HIKE THU 26; MACY'S PARADE DELAY WED 25; US TARIFF PLAN WED 25; CAIRO TANKER FIRE WED 25.", 2, DARK, 1560)
+    y = para(20, y + 4, "LEFT OUT, NOT YET HAPPENED: TAIWAN LOCAL ELECTIONS SAT 28; VICTORIA STATE ELECTION SAT 28; SPAIN'S GENERAL ELECTION SUN 29.", 2, DARK, 1560)
+    y = para(20, y + 4, "HOW SURE: OFFICIAL AN AUTHORITY'S OWN WORD OR COUNT - REPORTED CARRIED BY NAMED OUTLETS - ON RECORD A NAMED PERSON SAID IT - CLAIM ONE SIDE'S WORD, UNVERIFIED - ALL 37 STORIES: FRI 27 NOV 2026, UTC. DRAWN SCENES, NOT PHOTOS.", 2, GREY, 1560)
+
+
 def main():
     draw_header()
     draw_top_stories()
     draw_numbers()
     draw_grid()
+    draw_more()
+    draw_footer()
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "output"
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "output.png")
