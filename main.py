@@ -8,13 +8,14 @@ one file, output.png, into the directory named by MAKEFUN_OUTPUT_DIR
 
 Round 1: drawing engine, PNG writer, header, the three lead stories
 and the day-in-numbers strip.
+Round 2: taller canvas and a two-row grid with stories 4-13.
 """
 import os
 import struct
 import zlib
 
 W = 1600
-H = 640
+H = 1080
 
 NAVY = (15, 42, 74)
 RED = (178, 34, 34)
@@ -185,6 +186,39 @@ NUMBERS = [
     ("16", "HUNGER HOTSPOTS, UP FROM 13"),
 ]
 
+GRID = [
+    ("4", "UKRAINE - WAR", "RUSSIAN DRONES HIT RAIL AND POWER",
+     "110 of 155 downed; 9 regions hit; 4 killed, 3 in Nizhyn.",
+     "Ukrainian Air Force - Ukrinform"),
+    ("5", "SEVERODVINSK - DEFENCE", "PUTIN COMMISSIONS A ZIRCON-ARMED SUB",
+     "Nuclear boat Perm is the first with Zircons fitted as standard.",
+     "Kremlin - Al Jazeera"),
+    ("6", "BERLIN - BUDGET", "GERMANY'S PARLIAMENT BACKS A 556BN EUR BUDGET",
+     "Passed 317-280; new borrowing of 210.4bn EUR is second only to 2021's.",
+     "Bundestag - Euronews - DW"),
+    ("7", "MOMBASA - JUSTICE", "STARVATION-CULT PASTOR CONVICTED IN KENYA",
+     "Paul Mackenzie is guilty of manslaughter in 123 deaths.",
+     "Mombasa court - BBC - Al Jazeera"),
+    ("8", "OTTAWA - RIGHTS", "CANADA'S TOP COURT UPHOLDS MOST OF BILL 21",
+     "Quebec's religious-symbol ban for some public staff stands.",
+     "Supreme Court of Canada - CBC"),
+    ("9", "ROME - HUNGER", "HUNGER SET TO DEEPEN IN 16 HOTSPOTS, UN SAYS",
+     "Gravest in Sudan, South Sudan, Somalia, N. Nigeria, Yemen.",
+     "FAO - WFP - CBC"),
+    ("10", "GAZA CITY - WAR", "STRIKE ON GAZA MSF CLINIC KILLS 2 STAFF",
+     "MSF calls it a direct hit; Israel says the two were Hamas fighters.",
+     "MSF - Israeli military - BBC"),
+    ("11", "NEW DELHI - POLITICS", "INDIA'S CABINET BACKS A 50% BIGGER PARLIAMENT",
+     "Lok Sabha seats would rise by half, with a 33% quota for women.",
+     "The Hindu - Reuters"),
+    ("12", "TOKYO - SPORT", "MALININ SKATES TO A WORLD-RECORD 114.81",
+     "His short programme beats Nathan Chen's 113.97 from 2022.",
+     "ISU - Japan Times"),
+    ("13", "MEXICO CITY - DIPLOMACY", "MEXICO PROTESTS A US TIP LINE ON CARTELS",
+     "Sheinbaum: ties mean coordination, not subordination.",
+     "Mexican presidency - Al Jazeera"),
+]
+
 
 def draw_header():
     fill(0, 0, W, 118, NAVY)
@@ -220,10 +254,24 @@ def draw_numbers():
         para(x + 16, 576, label, 2, DARK, 268)
 
 
+def draw_grid():
+    for i, (num, region, headline, body, source) in enumerate(GRID):
+        x = 20 + (i % 5) * 316
+        y = 640 + (i // 5) * 220
+        fill(x, y, 300, 200, LIGHT)
+        circle(x + 18, y + 20, 14, RED)
+        draw_text(x + 12, y + 12, num, 2, WHITE)
+        draw_text(x + 40, y + 13, region, 2, RED)
+        yy = para(x + 12, y + 42, headline, 2, DARK, 276)
+        yy = para(x + 12, yy + 4, body, 2, DARK, 276)
+        draw_text(x + 12, y + 176, source, 1, GREY)
+
+
 def main():
     draw_header()
     draw_top_stories()
     draw_numbers()
+    draw_grid()
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "output"
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "output.png")
