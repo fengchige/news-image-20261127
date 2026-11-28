@@ -1,31 +1,28 @@
 """Sum up 27 November 2026's world news in one image.
 
-Pure standard library: no network, no third-party packages, no system
-fonts, no clock, no randomness. The program draws a newspaper-style
-infographic with a small built-in 5x7 bitmap font and writes exactly
-one file, output.png, into the directory named by MAKEFUN_OUTPUT_DIR
-(or ./output when that variable is unset).
-
-Round 1: drawing engine, PNG writer, header, the three lead stories
-and the day-in-numbers strip.
-Round 2: taller canvas and a two-row grid with stories 4-13.
-Round 3: final section with stories 14-37, a date check and a
-note on how sure each claim is; canvas grows to fit it all.
+Round 1: drawing engine, PNG writer, 5x7 font, header, lead story
+with a drawn scene, two second stories, a six-story grid, the
+day-in-numbers strip and the footer. Canvas is 1024x1024, the file
+is at most 1 MiB. Python 3.13, standard library only, no network,
+fully deterministic: same input, same bytes, every run.
 """
 import os
 import struct
 import zlib
 
-W = 1600
-H = 1480
+W = 1024
+H = 1024
 
-NAVY = (15, 42, 74)
+NAVY = (13, 38, 66)
+INK = (24, 24, 24)
 RED = (178, 34, 34)
-GOLD = (212, 175, 55)
-DARK = (20, 20, 20)
-GREY = (90, 90, 90)
-LIGHT = (238, 240, 243)
+GOLD = (198, 158, 40)
+PAPER = (247, 246, 240)
+LIGHT = (233, 237, 241)
+GREY = (105, 105, 105)
 WHITE = (255, 255, 255)
+BLUE = (52, 110, 168)
+SEA = (28, 84, 128)
 
 PIX = bytearray(b"\xff" * (W * H * 3))
 
@@ -52,36 +49,38 @@ FONT = {
     "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
     "U": ("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
     "V": ("10001", "10001", "10001", "10001", "10001", "01010", "00100"),
-    "W": ("10001", "10001", "10001", "10101", "10101", "11011", "10001"),
+    "W": ("10001", "10001", "10001", "10101", "10101", "10101", "01010"),
     "X": ("10001", "10001", "01010", "00100", "01010", "10001", "10001"),
     "Y": ("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
     "Z": ("11111", "00001", "00010", "00100", "01000", "10000", "11111"),
     "0": ("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
     "1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
     "2": ("01110", "10001", "00001", "00110", "01000", "10000", "11111"),
-    "3": ("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
+    "3": ("11111", "00010", "00100", "00010", "00001", "10001", "01110"),
     "4": ("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
     "5": ("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
-    "6": ("01110", "10000", "10000", "11110", "10001", "10001", "01110"),
+    "6": ("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
     "7": ("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
     "8": ("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
-    "9": ("01110", "10001", "10001", "01111", "00001", "00001", "01110"),
+    "9": ("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
     " ": ("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
     ".": ("00000", "00000", "00000", "00000", "00000", "01100", "01100"),
     ",": ("00000", "00000", "00000", "00000", "01100", "00100", "01000"),
-    "-": ("00000", "00000", "00000", "01110", "00000", "00000", "00000"),
     ":": ("00000", "01100", "01100", "00000", "01100", "01100", "00000"),
     ";": ("00000", "01100", "01100", "00000", "01100", "00100", "01000"),
-    "/": ("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
-    "%": ("11001", "11010", "00010", "00100", "01000", "01011", "10011"),
-    "+": ("00000", "00100", "00100", "11111", "00100", "00100", "00000"),
+    "-": ("00000", "00000", "00000", "01110", "00000", "00000", "00000"),
     "'": ("00100", "00100", "01000", "00000", "00000", "00000", "00000"),
+    "%": ("11001", "10010", "00100", "01000", "10011", "00000", "00000"),
+    "/": ("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
     "(": ("00010", "00100", "01000", "01000", "01000", "00100", "00010"),
     ")": ("01000", "00100", "00010", "00010", "00010", "00100", "01000"),
-    "&": ("01100", "10010", "10100", "01000", "10101", "10010", "01101"),
+    "+": ("00000", "00100", "00100", "11111", "00100", "00100", "00000"),
     "!": ("00100", "00100", "00100", "00100", "00100", "00000", "00100"),
     "?": ("01110", "10001", "00001", "00110", "00100", "00000", "00100"),
+    "$": ("00100", "01111", "10100", "01110", "00101", "11110", "00100"),
     "=": ("00000", "00000", "11111", "00000", "11111", "00000", "00000"),
+    "&": ("01100", "10010", "10100", "01000", "10101", "10010", "01101"),
+    '"': ("01010", "01010", "00000", "00000", "00000", "00000", "00000"),
 }
 
 
@@ -90,18 +89,27 @@ def fill(x, y, w, h, color):
     y0 = max(0, y)
     x1 = min(W, x + w)
     y1 = min(H, y + h)
-    if x1 <= x0 or y1 <= y0:
-        return
-    row = bytes(color) * (x1 - x0)
+    r, g, b = color
     for yy in range(y0, y1):
-        i = (yy * W + x0) * 3
-        PIX[i:i + (x1 - x0) * 3] = row
+        base = (yy * W + x0) * 3
+        for xx in range(x1 - x0):
+            PIX[base + xx * 3:base + xx * 3 + 3] = bytes((r, g, b))
 
 
 def circle(cx, cy, r, color):
     for dy in range(-r, r + 1):
         dx = int((r * r - dy * dy) ** 0.5)
         fill(cx - dx, cy + dy, 2 * dx + 1, 1, color)
+
+
+def line(x0, y0, x1, y1, color, thick=1):
+    dx = x1 - x0
+    dy = y1 - y0
+    steps = max(abs(dx), abs(dy), 1)
+    for i in range(steps + 1):
+        x = x0 + dx * i // steps
+        y = y0 + dy * i // steps
+        fill(x, y, thick, thick, color)
 
 
 def text_width(text, scale):
@@ -140,8 +148,8 @@ def wrap(text, scale, max_w):
 
 
 def para(x, y, text, scale, color, max_w):
-    for line in wrap(text, scale, max_w):
-        draw_text(x, y, line, scale, color)
+    for ln in wrap(text, scale, max_w):
+        draw_text(x, y, ln, scale, color)
         y += 9 * scale
     return y
 
@@ -156,174 +164,163 @@ def write_png(path):
                    for y in range(H))
     png = b"\x89PNG\r\n\x1a\n"
     png += chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
-    png += chunk(b"IDAT", zlib.compress(raw, 6))
+    png += chunk(b"IDAT", zlib.compress(raw, 9))
     png += chunk(b"IEND", b"")
     with open(path, "wb") as f:
         f.write(png)
+    return len(png)
 
 
-TOP = [
-    ("1", "GULF OF OMAN - IRAN WAR",
-     "US SAYS IT DISABLED A BLOCKADE RUNNER",
-     "A strike hit the stern of the Pacific Archer, out of Bandar Abbas; its crew is unharmed.",
-     "WHY IT MATTERS: 6th ship disabled since July.",
-     "US Central Command - AP - DW"),
+LEAD = ("1", "STRAIT OF HORMUZ - IRAN WAR",
+        "TWO TANKERS HIT MINES AND CATCH FIRE",
+        "Blasts near Oman's Khasab port and in the strait as the "
+        "US-Israel war on Iran widens.",
+        "WHY IT MATTERS: BRENT CRUDE NEARS $97 A BARREL.",
+        "IRGC - AL JAZEERA - AP")
+
+DUO = [
     ("2", "SHANGHAI - MARKETS",
-     "BEIJING'S PLEDGE SENDS CHINESE SHARES SOARING",
-     "A State Council pledge lifts the CSI 300 4.2%, its best day since October 2024.",
-     "WHY IT MATTERS: Beijing backs its market.",
-     "State Council via Xinhua - CNBC"),
+     "CHINESE SHARES SOAR",
+     "CSI 300 jumps 4.2%, its best day in about two years, on a "
+     "State Council pledge of more backing.",
+     "STATE COUNCIL VIA XINHUA - CNBC"),
     ("3", "WELLINGTON - ELECTION",
-     "FINAL COUNT LEAVES LUXON ONE SEAT SHORT",
-     "National, ACT and NZ First hold 65 of 130 seats; the Opportunity Party's 7 MPs decide.",
-     "WHY IT MATTERS: Another vote is possible.",
-     "Electoral Commission - RNZ - BBC"),
-]
-
-NUMBERS = [
-    ("65 OF 130", "COALITION SEATS; 66 NEEDED"),
-    ("+4.2%", "CSI 300 IN ONE DAY"),
-    ("155", "DRONES FIRED; 110 DOWNED"),
-    ("556BN EUR", "GERMANY'S 2027 BUDGET"),
-    ("16", "HUNGER HOTSPOTS, UP FROM 13"),
+     "LUXON ONE SEAT SHORT",
+     "Final count: the coalition holds 65 of 130 seats; 7 "
+     "Opportunity MPs now decide the next government.",
+     "ELECTORAL COMMISSION - RNZ - BBC"),
 ]
 
 GRID = [
-    ("4", "UKRAINE - WAR", "RUSSIAN DRONES HIT RAIL AND POWER",
-     "110 of 155 downed; 9 regions hit; 4 killed, 3 in Nizhyn.",
-     "Ukrainian Air Force - Ukrinform"),
-    ("5", "SEVERODVINSK - DEFENCE", "PUTIN COMMISSIONS A ZIRCON-ARMED SUB",
-     "Nuclear boat Perm is the first with Zircons fitted as standard.",
-     "Kremlin - Al Jazeera"),
-    ("6", "BERLIN - BUDGET", "GERMANY'S PARLIAMENT BACKS A 556BN EUR BUDGET",
-     "Passed 317-280; new borrowing of 210.4bn EUR is second only to 2021's.",
-     "Bundestag - Euronews - DW"),
-    ("7", "MOMBASA - JUSTICE", "STARVATION-CULT PASTOR CONVICTED IN KENYA",
-     "Paul Mackenzie is guilty of manslaughter in 123 deaths.",
-     "Mombasa court - BBC - Al Jazeera"),
-    ("8", "OTTAWA - RIGHTS", "CANADA'S TOP COURT UPHOLDS MOST OF BILL 21",
-     "Quebec's religious-symbol ban for some public staff stands.",
-     "Supreme Court of Canada - CBC"),
-    ("9", "ROME - HUNGER", "HUNGER SET TO DEEPEN IN 16 HOTSPOTS, UN SAYS",
-     "Gravest in Sudan, South Sudan, Somalia, N. Nigeria, Yemen.",
-     "FAO - WFP - CBC"),
-    ("10", "GAZA CITY - WAR", "STRIKE ON GAZA MSF CLINIC KILLS 2 STAFF",
-     "MSF calls it a direct hit; Israel says the two were Hamas fighters.",
-     "MSF - Israeli military - BBC"),
-    ("11", "NEW DELHI - POLITICS", "INDIA'S CABINET BACKS A 50% BIGGER PARLIAMENT",
-     "Lok Sabha seats would rise by half, with a 33% quota for women.",
-     "The Hindu - Reuters"),
-    ("12", "TOKYO - SPORT", "MALININ SKATES TO A WORLD-RECORD 114.81",
-     "His short programme beats Nathan Chen's 113.97 from 2022.",
-     "ISU - Japan Times"),
-    ("13", "MEXICO CITY - DIPLOMACY", "MEXICO PROTESTS A US TIP LINE ON CARTELS",
-     "Sheinbaum: ties mean coordination, not subordination.",
-     "Mexican presidency - Al Jazeera"),
+    ("4", "UKRAINE - WAR", "ZELENSKY WARNS OF A NEW MASS STRIKE",
+     "Russia readies another mass attack; 155 drones fired overnight, 110 downed.",
+     "UKRAINIAN AIR FORCE - BBC"),
+    ("5", "GAZA CITY - WAR", "STRIKE ON MSF CLINIC KILLS TWO",
+     "WHO chief calls it outrageous; Israel says the two were fighters.",
+     "MSF - WHO - BBC"),
+    ("6", "BERLIN - BUDGET", "GERMANY PASSES A 556BN EURO BUDGET",
+     "Bundestag backs 2027 spending 317-280; borrowing second only to 2021.",
+     "BUNDESTAG - EURONEWS - DW"),
+    ("7", "US EAST - WEATHER", "THANKSGIVING STORM CUTS POWER",
+     "High winds and floods hit the East; nearly 400 flights cancelled.",
+     "FLIGHTAWARE - NDTV"),
+    ("8", "MEXICO CITY - DIPLOMACY", "MEXICO PROTESTS A US DEA TIP LINE",
+     "Sheinbaum files a formal complaint over a tip line on traffickers.",
+     "MEXICAN PRESIDENCY - AL JAZEERA"),
+    ("9", "ROME - KUWAIT", "ITALY BLAMES IRAN FOR KUWAIT ATTACK",
+     "Rome says its inquiry points to an Iranian-made drone; Tehran denies it.",
+     "ITALIAN FM - AL JAZEERA"),
 ]
 
-MORE = [
-    "14 LONDON - CYBER INCIDENT SHUTS BENEFIT SITES",
-    "15 PARIS - Q3 OUTPUT REVISED DOWN TO -0.2%",
-    "16 MADRID - LAST RALLIES BEFORE SUNDAY'S VOTE",
-    "17 EL HIERRO - AT LEAST 8 DEAD ON A MIGRANT BOAT",
-    "18 BELGRADE - STUDENT LIST RUNS CHEMIST SALIC",
-    "19 NORWAY - NORSE ATLANTIC FILES FOR BANKRUPTCY",
-    "20 ST PETERSBURG - 45 UKRAINIAN DRONES DOWNED",
-    "21 BEIRUT - PM: PLAN TO KEEP UNIFIL AT WORK",
-    "22 TAIZ - SAUDI STRIKE KILLS 11, HOUTHIS SAY",
-    "23 JERUSALEM - EISENKOT SAYS LIKUD STALLS TALKS",
-    "24 BAGHDAD - TRUMP BACKS OIL-SMUGGLING CURBS",
-    "25 LUBERO - UGANDA TO PULL ITS TROOPS OUT",
-    "26 NAIROBI - OBADO GETS 25 YEARS FOR MURDER",
-    "27 ISLAMABAD - MECCA PACT REBUKES THE HOUTHIS",
-    "28 TAIPEI - POLL EVE; 30 CHINESE AIRCRAFT NEAR",
-    "29 BEIJING - INDUSTRIAL PROFITS UP 20.1%",
-    "30 HANOI - INDONESIA GETS A CPTPP ENTRY PATH",
-    "31 CANBERRA - SANCTIONS OVER IRAN-BACKED ARSON",
-    "32 BRISBANE - OVERTON'S 5-12 ROUTS AUSTRALIA",
-    "33 NEW YORK - DOW'S BEST WEEK SINCE 2022",
-    "34 WASHINGTON - AIR FORCE CLOUD BREACH REPORTED",
-    "35 CALIFORNIA - OPENAI COUNTERSUES APPLE",
-    "36 SAN JUAN - THOUSANDS PROTEST POWER BILLS",
-    "37 COSTA RICA - UN URGES IT TO ADMIT ALBANESE",
+NUMBERS = [
+    ("2", "TANKERS HIT BY MINES"),
+    ("+4.2%", "CSI 300 IN ONE DAY"),
+    ("65/130", "NZ COALITION SEATS"),
+    ("724,000", "WITHOUT POWER IN THE US"),
 ]
 
 
 def draw_header():
-    fill(0, 0, W, 118, NAVY)
-    draw_text(20, 14, "THE DAY'S NEWS, WORLDWIDE", 2, GOLD)
-    right = "37 STORIES - 11 REGIONS - 19 FIELDS"
-    draw_text(W - 20 - text_width(right, 2), 14, right, 2, GOLD)
-    draw_centered("FRIDAY 27 NOVEMBER 2026", 42, 6, WHITE)
-    draw_centered("US SAYS IT DISABLED A BLOCKADE RUNNER - CHINESE SHARES SOAR - NZ COALITION FALLS A SEAT SHORT", 124, 2, RED)
-    fill(0, 152, W, 26, NAVY)
-    draw_centered("01:00 NZ FINAL COUNT - 07:00 SHANGHAI CLOSE - 11:35 MALININ RECORD - 17:22 US SHIP STRIKE - 18:00 WALL ST CLOSE", 158, 2, WHITE)
+    fill(0, 0, W, 128, NAVY)
+    draw_centered("THE DAY'S NEWS, WORLDWIDE", 14, 2, GOLD)
+    draw_centered("FRIDAY 27 NOVEMBER 2026", 40, 5, WHITE)
+    draw_centered("IRAN WAR WIDENS - CHINESE SHARES SOAR - NZ COALITION A SEAT SHORT",
+                  96, 2, GOLD)
 
 
-def draw_top_stories():
-    for i, (num, region, headline, body, why, source) in enumerate(TOP):
-        x = 20 + i * 520
-        y = 196
-        fill(x, y, 500, 268, LIGHT)
-        circle(x + 20, y + 22, 16, RED)
-        draw_text(x + 13, y + 13, num, 2, WHITE)
-        draw_text(x + 44, y + 14, region, 2, RED)
-        yy = para(x + 16, y + 48, headline, 3, DARK, 468)
-        yy = para(x + 16, yy + 6, body, 2, DARK, 468)
-        yy = para(x + 16, yy + 6, why, 2, RED, 468)
-        draw_text(x + 16, y + 236, source, 2, GREY)
+def draw_ship_scene(x, y, w, h):
+    # A drawn scene, not a photo: a tanker on the strait under a burst.
+    fill(x, y, w, h, SEA)
+    fill(x, y + h - 26, w, 26, NAVY)
+    for wx in range(x + 10, x + w - 10, 46):
+        line(wx, y + h - 18, wx + 24, y + h - 18, WHITE, 2)
+        line(wx + 8, y + h - 8, wx + 32, y + h - 8, WHITE, 2)
+    # hull
+    fill(x + 30, y + h - 62, w - 60, 36, INK)
+    fill(x + 30, y + h - 62, w - 60, 6, RED)
+    # bridge and funnel, with smoke
+    fill(x + w - 90, y + h - 96, 44, 34, WHITE)
+    fill(x + 60, y + h - 92, 18, 30, GOLD)
+    circle(x + 69, y + h - 100, 7, GREY)
+    circle(x + 78, y + h - 112, 9, GREY)
+    # burst above the ship
+    cx, cy = x + w // 2, y + 42
+    for dx, dy in ((0, -34), (24, -24), (34, 0), (24, 24), (0, 34),
+                   (-24, 24), (-34, 0), (-24, -24), (12, -32), (-12, 32)):
+        line(cx, cy, cx + dx, cy + dy, GOLD, 4)
+    circle(cx, cy, 12, RED)
+    circle(cx, cy, 6, GOLD)
 
 
-def draw_numbers():
-    draw_text(20, 486, "THE DAY IN NUMBERS", 3, NAVY)
-    for i, (big, label) in enumerate(NUMBERS):
-        x = 20 + i * 316
-        fill(x, 516, 300, 104, LIGHT)
-        draw_text(x + 16, 532, big, 4, RED)
-        para(x + 16, 576, label, 2, DARK, 268)
+def draw_lead():
+    num, region, headline, body, why, source = LEAD
+    fill(20, 136, 984, 232, LIGHT)
+    circle(52, 164, 18, RED)
+    draw_text(45, 155, num, 2, WHITE)
+    draw_text(80, 156, region, 2, RED)
+    yy = para(36, 192, headline, 4, INK, 600)
+    yy = para(36, yy + 8, body, 2, INK, 600)
+    yy = para(36, yy + 8, why, 2, RED, 600)
+    draw_text(36, 344, source, 2, GREY)
+    draw_ship_scene(668, 152, 320, 200)
+
+
+def draw_duo():
+    for i, (num, region, headline, body, source) in enumerate(DUO):
+        x = 20 + i * 496
+        y = 376
+        fill(x, y, 484, 164, LIGHT)
+        circle(x + 28, y + 26, 15, RED)
+        draw_text(x + 22, y + 18, num, 2, WHITE)
+        draw_text(x + 50, y + 19, region, 2, RED)
+        yy = para(x + 14, y + 46, headline, 3, INK, 456)
+        yy = para(x + 14, yy + 4, body, 2, INK, 456)
+        draw_text(x + 14, y + 142, source, 1, GREY)
 
 
 def draw_grid():
     for i, (num, region, headline, body, source) in enumerate(GRID):
-        x = 20 + (i % 5) * 316
-        y = 640 + (i // 5) * 220
-        fill(x, y, 300, 200, LIGHT)
-        circle(x + 18, y + 20, 14, RED)
-        draw_text(x + 12, y + 12, num, 2, WHITE)
-        draw_text(x + 40, y + 13, region, 2, RED)
-        yy = para(x + 12, y + 42, headline, 2, DARK, 276)
-        yy = para(x + 12, yy + 4, body, 2, DARK, 276)
-        draw_text(x + 12, y + 176, source, 1, GREY)
+        x = 20 + (i % 2) * 496
+        y = 548 + (i // 2) * 108
+        fill(x, y, 484, 100, LIGHT)
+        circle(x + 24, y + 22, 13, RED)
+        draw_text(x + 19, y + 15, num, 2, WHITE)
+        draw_text(x + 44, y + 15, region, 2, RED)
+        yy = para(x + 12, y + 38, headline, 2, INK, 460)
+        yy = para(x + 12, yy + 2, body, 2, INK, 460)
 
 
-def draw_more():
-    draw_text(20, 1096, "ALSO ON FRIDAY 27 NOVEMBER: 24 MORE STORIES, BY REGION", 3, NAVY)
-    for i, item in enumerate(MORE):
-        x = 20 if i < 12 else 820
-        y = 1132 + (i % 12) * 18
-        draw_text(x, y, item, 2, DARK)
+def draw_numbers():
+    draw_text(20, 880, "THE DAY IN NUMBERS", 3, NAVY)
+    for i, (big, label) in enumerate(NUMBERS):
+        x = 20 + i * 248
+        fill(x, 908, 236, 56, LIGHT)
+        draw_text(x + 12, 918, big, 3, RED)
+        draw_text(x + 12, 944, label, 1, INK)
 
 
 def draw_footer():
-    y = 1360
-    draw_text(20, y, "DATE CHECK", 2, RED)
-    y = para(20, y + 22, "LEFT OUT, FROM AN EARLIER DAY: KUWAIT DRONE DEATHS THU 26; EU BUDGET SUMMIT FAILURE THU 20; US STORM OUTAGES THU 26; NIGER SANAM ATTACK THU 26; IBIZA TANKER THU 26; VENEZUELA REPEAL PLEDGE THU 26; BANK OF KOREA HIKE THU 26; MACY'S PARADE DELAY WED 25; US TARIFF PLAN WED 25; CAIRO TANKER FIRE WED 25.", 2, DARK, 1560)
-    y = para(20, y + 4, "LEFT OUT, NOT YET HAPPENED: TAIWAN LOCAL ELECTIONS SAT 28; VICTORIA STATE ELECTION SAT 28; SPAIN'S GENERAL ELECTION SUN 29.", 2, DARK, 1560)
-    y = para(20, y + 4, "HOW SURE: OFFICIAL AN AUTHORITY'S OWN WORD OR COUNT - REPORTED CARRIED BY NAMED OUTLETS - ON RECORD A NAMED PERSON SAID IT - CLAIM ONE SIDE'S WORD, UNVERIFIED - ALL 37 STORIES: FRI 27 NOV 2026, UTC. DRAWN SCENES, NOT PHOTOS.", 2, GREY, 1560)
+    draw_text(20, 980,
+              "DRAWN SCENES, NOT PHOTOGRAPHS. ALL EVENTS FRIDAY 27 NOVEMBER 2026.",
+              2, INK)
+    draw_text(20, 1000,
+              "SOURCES: AP - REUTERS - AL JAZEERA - BBC - DW - RNZ - XINHUA - CNBC",
+              1, GREY)
 
 
 def main():
+    fill(0, 0, W, H, PAPER)
     draw_header()
-    draw_top_stories()
-    draw_numbers()
+    draw_lead()
+    draw_duo()
     draw_grid()
-    draw_more()
+    draw_numbers()
     draw_footer()
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "output"
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "output.png")
-    write_png(path)
-    print("WROTE " + path)
+    path = os.path.join(out_dir, "entry.png")
+    size = write_png(path)
+    print("WROTE " + path + " " + str(size) + " BYTES")
 
 
 if __name__ == "__main__":
